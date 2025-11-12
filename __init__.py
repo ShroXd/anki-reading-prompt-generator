@@ -3,6 +3,7 @@
 # Tools -> Export JSON by Search...
 
 import json
+import random
 
 from anki.notes import Note
 from anki.utils import stripHTML
@@ -24,6 +25,10 @@ if hasattr(QLineEdit, "EchoMode"):  # PyQt6 / Qt6
     ECHO_NORMAL = QLineEdit.EchoMode.Normal
 else:  # PyQt5 / Qt5
     ECHO_NORMAL = QLineEdit.Normal
+
+
+DEFAULT_QUERY = "deck:eggrolls-JLPT10k-v3::1-N4+N5 is:review"
+DEFAULT_FIELD = "VocabKanji"
 
 
 PROMPT_TEMPLATE = (
@@ -85,7 +90,7 @@ def _export_json_by_search():
         "Export JSON by Search",
         "Enter Anki search query (e.g. deck:English is:new tag:EVP -is:suspended):",
         ECHO_NORMAL,
-        "",
+        DEFAULT_QUERY,
     )
     if not ok or not query.strip():
         return
@@ -103,19 +108,13 @@ def _export_json_by_search():
         "Field for Terms",
         "Single field name to export as terms (leave blank = first field of the first note):",
         ECHO_NORMAL,
-        "",
+        DEFAULT_FIELD,
     )
     field_input = field_input.strip()
 
     # 自动选择默认字段
     if not field_input:
-        default_field = _choose_default_field_name(col, nids)
-        if not default_field:
-            QMessageBox.critical(
-                mw, "Export JSON by Search", "Cannot infer a default field name."
-            )
-            return
-        field_name = default_field
+        field_name = DEFAULT_FIELD
     else:
         # 若用户输入了逗号或多个字段，只取第一个并提示
         if "," in field_input:
@@ -140,6 +139,27 @@ def _export_json_by_search():
             terms_raw.append(val)
 
     terms = _unique_preserve_order(terms_raw)
+
+    if not terms:
+        QMessageBox.information(
+            mw, "Export JSON by Search", "No terms found for the given query."
+        )
+        return
+
+    max_terms = len(terms)
+    default_count = min(20, max_terms)
+    count, ok = QInputDialog.getInt(
+        mw,
+        "Number of Terms",
+        f"How many terms to include? (1-{max_terms})",
+        default_count,
+        1,
+        max_terms,
+    )
+    if not ok:
+        return
+
+    terms = random.sample(terms, count)
 
     payload = {
         "v": 1,
